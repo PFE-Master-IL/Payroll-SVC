@@ -6,8 +6,8 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = "payroll-service"
     API_PREFIX: str = "/api/v1/payrolls"
 
-    # Database (Write)
-    POSTGRES_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5435/payroll_db"
+    # Database (Write) - uses DATABASE_URL from environment or default
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5435/payroll_db"
 
     # Cache (Read)
     REDIS_URL: str = "redis://localhost:6381/0"

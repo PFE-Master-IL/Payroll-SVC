@@ -11,7 +11,7 @@ from app.command.api import router as command_router
 from app.query.api import router as query_router
 from app.events.employee_events import EmployeeEventHandler
 from app.events.attendance_events import AttendanceEventHandler
-from app.events.leave_event_handler import LeaveEventHandler   # ADD THIS
+from app.infrastructure.leave_event_handler import LeaveEventHandler
 from confluent_kafka.admin import AdminClient, NewTopic
 
 logging.basicConfig(
