@@ -23,8 +23,8 @@ async def calculate_payroll(
         bonus: Decimal = Decimal("0"),
 ) -> Payroll:
 
-    employee_id  = payroll.employee_id
-    hourly_rate  = payroll.base_salary / (WORKING_DAYS_PER_MONTH * Decimal("8"))
+    employee_id = payroll.employee_id
+    hourly_rate = payroll.base_salary / (WORKING_DAYS_PER_MONTH * Decimal("8"))
 
     # Overtime from direct input
     overtime_pay = overtime_hours * hourly_rate * OVERTIME_MULTIPLIER
@@ -37,23 +37,35 @@ async def calculate_payroll(
         overtime_pay     += accumulated_hours * hourly_rate * OVERTIME_MULTIPLIER
         logger.info(f"Applied accumulated overtime for employee={employee_id} period={month_key}")
 
-    # UNPAID_LEAVE deduction from leave.events
+    # ── UNPAID_LEAVE deductions from leave.events ────────────────────────────
+    # FIX: reads from the new list-based cache written by LeaveEventHandler.
+    # Old code used a single dict with an "applied" flag — a second UNPAID_LEAVE
+    # approval in the same pay period would silently overwrite the first.
+    # New approach: drain all unapplied entries atomically, then persist the
+    # updated list so replayed events don't double-apply.
+
     unpaid_deduction = Decimal("0")
-    leave_key        = f"leave:pending_deduction:{employee_id}"
-    pending_leave    = await cache.get(leave_key)
+    daily_rate       = payroll.base_salary / WORKING_DAYS_PER_MONTH
+    list_key         = f"leave:deductions:{employee_id}"
+    deductions: list = await cache.get(list_key) or []
 
-    if pending_leave and not pending_leave.get("applied", False):
-        if pending_leave.get("deduction_amount"):
-            unpaid_deduction = Decimal(str(pending_leave["deduction_amount"]))
-        else:
-            daily_rate       = payroll.base_salary / WORKING_DAYS_PER_MONTH
-            unpaid_deduction = daily_rate * Decimal(str(pending_leave.get("total_days", 0)))
+    changed = False
+    for entry in deductions:
+        if not entry.get("applied", False):
+            days              = Decimal(str(entry.get("total_days", 0)))
+            unpaid_deduction += daily_rate * days
+            entry["applied"]  = True
+            changed           = True
+            logger.info(
+                f"Applied UNPAID_LEAVE deduction of {days} days "
+                f"(request {entry['leaveRequestId']}) for employee={employee_id}"
+            )
 
-        pending_leave["applied"] = True
-        await cache.set(leave_key, pending_leave, expire=86400 * 90)
-        logger.info(f"Applied UNPAID_LEAVE deduction={unpaid_deduction:.2f} for employee={employee_id}")
+    if changed:
+        # Persist the "applied" flags so a retry doesn't double-deduct.
+        await cache.set(list_key, deductions, expire=86400 * 90)
 
-    # Tax and net
+    # ── Tax and net ──────────────────────────────────────────────────────────
     gross      = payroll.base_salary + overtime_pay + bonus
     tax_rate   = TAX_RATE_HIGH if gross > Decimal("50000") else TAX_RATE_LOW
     tax_amount = gross * tax_rate
@@ -71,6 +83,8 @@ async def calculate_payroll(
 
 
 async def publish_calculated_event(payroll: Payroll):
+    # PayrollCalculatedEvent now uses Field(default_factory=datetime.utcnow)
+    # so calculated_at is fresh per-instance (fixed in events.py).
     event = PayrollCalculatedEvent(
         payroll_id=payroll.id,
         employee_id=payroll.employee_id,
