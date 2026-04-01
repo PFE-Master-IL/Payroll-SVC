@@ -38,7 +38,7 @@ def create_topics_sync():
                     logger.info(f"Topic already exists: {topic_name}")
                 else:
                     logger.error(f"Failed to create topic {topic_name}: {e}")
-        admin.close()
+        # admin.close()
     except Exception as e:
         logger.error(f"Admin client error: {e}")
 
