@@ -18,9 +18,9 @@ class EmployeeEventHandler:
                 f"emp:salary:{event.employee_id}",
                 {
                     "base_salary": str(event.base_salary),
-                    "hire_date": str(event.hire_date),
-                    "email": event.email,
-                    "name": f"{event.first_name} {event.last_name}"
+                    "hire_date": str(event.hire_date) if event.hire_date else None,
+                    "email": event.email or "",
+                    "name": f"{event.first_name or ''} {event.last_name or ''}".strip()
                 },
                 expire=86400 * 30  # 30 days
             )

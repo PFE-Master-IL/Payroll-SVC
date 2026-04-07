@@ -48,18 +48,20 @@ class BonusProcessedEvent(BaseModel):
 # ── Incoming events consumed from Java services ───────────────────────────────
 
 class EmployeeCreatedEvent(JavaEventBase):
-    # Java:  employeeId, firstName, lastName, email, baseSalary, hireDate
+    # Java:  employeeId, firstName, lastName, email, baseSalary, hireDate (optional)
     employee_id: str
-    first_name: str
-    last_name: str
-    email: str
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    email: Optional[str] = None
     base_salary: Decimal
-    hire_date: date
+    hire_date: Optional[date] = None
 
     @field_validator("hire_date", mode="before")
     @classmethod
     def parse_java_localdate(cls, v):
         # Java's LocalDate serializes as [year, month, day] array by default.
+        if v is None:
+            return None
         if isinstance(v, list) and len(v) == 3:
             return date(v[0], v[1], v[2])
         return v
