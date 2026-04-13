@@ -25,5 +25,5 @@ ENV KAFKA_BOOTSTRAP_SERVERS=shared-kafka:9094
 ENV SERVICE_NAME=payroll-service
 ENV API_PREFIX=/api/v1
 
-# Command to run the application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8083"]
+# Command to run the application with C=10 workers
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8083", "--workers", "10"]
